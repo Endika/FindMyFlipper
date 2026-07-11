@@ -42,7 +42,9 @@ if __name__ == "__main__":
         parser.add_argument('-H', '--hours', help='only show reports not older than these hours', type=int, default=24)
         parser.add_argument('-p', '--prefix', help='only use keyfiles starting with this prefix', default='')
         parser.add_argument('-r', '--regen', help='regenerate search-party-token', action='store_true')
-        parser.add_argument('-t', '--trusteddevice', help='use trusted device for 2FA instead of SMS',
+        parser.add_argument('-t', '--trusteddevice', help='(kept for compatibility) use trusted-device 2FA',
+                            action='store_true')
+        parser.add_argument('--sms', help='force SMS 2FA (default is trusted device)',
                             action='store_true')
         args = parser.parse_args()
 
@@ -75,7 +77,7 @@ if __name__ == "__main__":
 
         r = requests.post("https://gateway.icloud.com/acsnservice/fetch",
                           auth=getAuth(regenerate=args.regen,
-                                       second_factor='trusted_device' if args.trusteddevice else 'sms'),
+                                       second_factor='sms' if args.sms else 'trusted_device'),
                           headers=generate_anisette_headers(),
                           json=data)
         res = json.loads(r.content.decode())['results']
@@ -112,8 +114,8 @@ if __name__ == "__main__":
 
                 # SQL Injection Mitigation
                 query = "INSERT OR REPLACE INTO reports VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                parameters = (names[report['id']], timestamp, report['datePublished'], report['payload'], report['id'],
-                              report['statusCode'], str(tag['lat']), str(tag['lon']), tag['conf'])
+                parameters = (names[report['id']], timestamp, report.get('datePublished', 0), report['payload'], report['id'],
+                              report.get('statusCode', 0), str(tag['lat']), str(tag['lon']), tag['conf'])
                 sq3.execute(query, parameters)
 
         print(f'{len(ordered)} reports used.')

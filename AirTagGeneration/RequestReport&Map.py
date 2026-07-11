@@ -102,8 +102,8 @@ if __name__ == "__main__":
 
                 # SQL Injection Mitigation
                 query = "INSERT OR REPLACE INTO reports VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                parameters = (names[report['id']], timestamp, report['datePublished'], report['payload'], report['id'],
-                              report['statusCode'], str(tag['lat']), str(tag['lon']), tag['conf'])
+                parameters = (names[report['id']], timestamp, report.get('datePublished', 0), report['payload'], report['id'],
+                              report.get('statusCode', 0), str(tag['lat']), str(tag['lon']), tag['conf'])
                 sq3.execute(query, parameters)
 
         print(f'{len(ordered)} reports used.')

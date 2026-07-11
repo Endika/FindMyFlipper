@@ -115,7 +115,9 @@ def gsa_authenticate(username, password, second_factor='sms'):
             sms_second_factor(spd["adsid"], spd["GsIdmsToken"])
         elif second_factor == 'trusted_device':
             trusted_second_factor(spd["adsid"], spd["GsIdmsToken"])
-        return gsa_authenticate(username, password)
+        # Re-authenticate keeping the chosen 2FA method (the original code dropped
+        # second_factor here, silently falling back to SMS on the retry).
+        return gsa_authenticate(username, password, second_factor)
     elif "au" in r["Status"]:
         print(f"Unknown auth value {r['Status']['au']}")
         return
@@ -189,7 +191,29 @@ def generate_anisette_headers():
     except ImportError:
         print(f'pyprovision is not installed, querying {ANISETTE_URL} for an anisette server')
         h = json.loads(requests.get(ANISETTE_URL, timeout=5).text)
-        a = {"X-Apple-I-MD": h["X-Apple-I-MD"], "X-Apple-I-MD-M": h["X-Apple-I-MD-M"]}
+        # Use the FULL device identity returned by the anisette server. The machine
+        # id (X-Apple-I-MD-M) is bound to a provisioned device fingerprint; if we
+        # keep only MD/MD-M and then override the matching device-id, local-user and
+        # serial with random local UUIDs (generate_meta_headers), Apple sees an
+        # inconsistent device and never trusts the completed 2FA, so gsa_authenticate
+        # keeps re-challenging and request_reports.py loops forever asking for a code.
+        return {
+            "X-Apple-I-MD": h["X-Apple-I-MD"],
+            "X-Apple-I-MD-M": h["X-Apple-I-MD-M"],
+            "X-Apple-I-MD-RINFO": h.get("X-Apple-I-MD-RINFO", "17106176"),
+            "X-Apple-I-MD-LU": h.get("X-Apple-I-MD-LU", ""),
+            "X-Mme-Device-Id": h.get("X-Mme-Device-Id", ""),
+            "X-Apple-I-SRL-NO": h.get("X-Apple-I-SRL-NO", "0"),
+            "X-Apple-I-Client-Time": h.get(
+                "X-Apple-I-Client-Time",
+                datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+            ),
+            "X-Apple-I-TimeZone": h.get("X-Apple-I-TimeZone", "UTC"),
+            "loc": locale.getdefaultlocale()[0] or "en_US",
+            "X-Apple-Locale": h.get(
+                "X-Apple-Locale", locale.getdefaultlocale()[0] or "en_US"
+            ),
+        }
     a.update(generate_meta_headers(user_id=USER_ID, device_id=DEVICE_ID))
     return a
 
