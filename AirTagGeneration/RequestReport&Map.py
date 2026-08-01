@@ -9,6 +9,7 @@ import sqlite3
 import struct
 import requests
 import subprocess
+import sys
 from Decryptor import Decryptor
 from cores.pypush_gsa_icloud import icloud_login_mobileme, generate_anisette_headers
 script_name = 'advanced_map_loc.py'
@@ -128,7 +129,7 @@ if __name__ == "__main__":
             
             print("Data has been successfully exported to 'data.json'.")
 
-            result = subprocess.run(['python', script_name], capture_output=True, text=True)
+            result = subprocess.run([sys.executable, script_name], capture_output=True, text=True)
             if result.returncode == 0:
                 print("Script ran successfully!")
                 print("Output:", result.stdout)
